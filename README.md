@@ -271,4 +271,29 @@ nv（速度自由度）     : 9
 nu（执行器数量）     : 8
 ```
 
+### 本机 X11 Viewer 复测（2026-12-29）
+
+在宿主机项目根目录执行以下命令。执行前确认 `DISPLAY` 指向当前 X11 显示，`XAUTHORITY` 指向当前桌面会话的授权文件。**X11 授权文件必须以只读方式挂载**，并通过容器内的 `XAUTHORITY` 指向挂载路径 `/tmp/ps02.Xauthority`。
+
+```bash
+docker run --rm --network none \
+  --gpus all \
+  -e DISPLAY \
+  -e XAUTHORITY=/tmp/ps02.Xauthority \
+  -e MUJOCO_GL=glfw \
+  -e NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics,display \
+  --mount "type=bind,source=$XAUTHORITY,target=/tmp/ps02.Xauthority,readonly" \
+  --mount type=bind,source=/tmp/.X11-unix,target=/tmp/.X11-unix,readonly \
+  --mount "type=bind,source=$PWD,target=/workspace,readonly" \
+  ob_mujoco:3.10.0 \
+  python3 -u 01_load_model.py --duration 6
+```
+
+| 检查项 | 本机实测结果 |
+| --- | --- |
+| Viewer 打开 | `xwininfo` 确认 `MuJoCo : panda scene` 窗口可见（`IsViewable`） |
+| Viewer 关闭 | 达到设定时长后窗口自动关闭，进程退出码为 `0` |
+| 运行时长 | 最终 `data.time = 6.000 s`，墙钟耗时 `6.46 s` |
+| X11 日志 | 提示显示 `:0` 缺少 `NV-GLX` 扩展，本次窗口正常打开和关闭 |
+
 本阶段到此结束，后续再进行运动学、轨迹规划或运动控制。
