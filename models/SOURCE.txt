@@ -1,0 +1,12 @@
+模型来源
+========
+
+名称: Franka Emika Panda (MJCF)
+仓库: https://github.com/google-deepmind/mujoco_menagerie
+路径: franka_emika_panda
+提交: 0b8773ab17a2472e819ac366cd9f73d4df352435
+日期: 2026-12-22 14:53:54 -0800
+说明: sharpa_wave: use 16-vertex single-stage convex hulls for palm000..015 (#410)
+
+本目录中的 franka_emika_panda 为上述官方仓库的原样拷贝，包含 XML、网格、贴图说明、README 和 Apache-2.0 许可证。
+项目代码不修改这些原始模型文件。

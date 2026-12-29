@@ -1,0 +1,9 @@
+.git
+.gitignore
+**/__pycache__/
+**/*.pyc
+**/.vscode/
+**/.idea/
+MUJOCO_LOG.TXT
+*.md
+!models/franka_emika_panda/README.md
