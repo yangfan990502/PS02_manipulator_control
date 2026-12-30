@@ -2,7 +2,7 @@
 
 本项目用于系统学习七自由度机械臂运动学、动力学、路径规划、轨迹规划及运动控制。统一采用 Franka Panda 七自由度机械臂，仿真环境为 MuJoCo。
 
-当前处于 P0 仿真基础阶段。已有模型加载和关节转动两个实验。协作前请阅读 [AGENTS.md](AGENTS.md)。
+当前处于 P0 仿真基础阶段。已有模型加载、关节转动和模型状态读取三个实验。协作前请阅读 [AGENTS.md](AGENTS.md)。
 
 ## 1. 运行环境
 
@@ -29,7 +29,8 @@ PS02_manipulator_control/
 ├── experiments/
 │   └── P0_simulation/
 │       ├── 01_load_model.py         # 基础加载与 Viewer
-│       └── 02_rotate_joint1.py      # 位置伺服演示与 joint2 轴观察
+│       ├── 02_rotate_joint1.py      # 位置伺服演示与 joint2 轴观察
+│       └── 03_model_data.py         # MjModel / MjData 读取与关节轴验证
 ├── README.md
 └── models/
     ├── SOURCE.txt                   # 模型来源与提交号
@@ -181,7 +182,7 @@ docker run --rm -it \
 
 ## 7. 运行仿真程序
 
-两个入口均从容器内的项目根目录运行。挂载宿主机仓库时可复用原镜像。若使用镜像内置代码，迁移后需要重新构建镜像。
+以下入口均从容器内的项目根目录运行。挂载宿主机仓库时可复用原镜像。若使用镜像内置代码，迁移后需要重新构建镜像。
 
 ### 7.1 加载模型
 
@@ -244,6 +245,62 @@ python3 experiments/P0_simulation/02_rotate_joint1.py --duration 6
 ```
 
 脚本以 home 启动，约 1 秒后用 3 秒将 actuator1 的目标从 0° 线性增加到 90°。观察实际关节角与目标的差异。进入 ±0.5° 范围后，程序打印 joint2 的局部轴、世界轴与锚点。世界轴应从约 (0, 1, 0) 转向 (−1, 0, 0)。这里通过 `mj_step` 推进动力学，不能用静态几何计算的精度要求跟踪误差。
+
+### 7.3 读取模型参数并验证关节轴
+
+先做无窗口数值实验：
+
+```bash
+python3 experiments/P0_simulation/03_model_data.py
+```
+
+程序会依次完成：
+
+1. 打印 `nq`、`nv`、`nu`、`njnt`、`nbody`、`ngeom`、`nsite`、`nsensor`，以及时间步长和频率
+2. 打印每个关节、刚体和执行器的基本参数
+3. 加载 `home` 关键帧并调用 `mj_forward`，打印 `qpos`、`qvel`、`qacc`、`ctrl`、`qfrc_actuator`
+4. 打印全部关节的世界锚点、世界轴，以及 `hand` 的位置、四元数、旋转矩阵和 4×4 齐次变换
+5. 保持其他关节为 home，只改 `joint1` 的 `qpos` 为 −90°、−45°、0°、30°、45°、90°
+6. 将 `joint2` 世界轴与理论值 `[-sin(theta1), cos(theta1), 0]` 比较，并用 `1e-8` 容差断言
+
+这一步只修改 `qpos` 并调用 `mj_forward`，不调用 `mj_step`，因此 `data.time` 应保持为 0。
+
+若要可视化这六组构型：
+
+```bash
+python3 experiments/P0_simulation/03_model_data.py --viewer
+```
+
+窗口会默认打开刚体坐标系和关节轴。六组构型依次展示，每组约 2 秒，然后循环。关闭窗口后程序结束。若只想看固定时长，例如 12 秒：
+
+```bash
+python3 experiments/P0_simulation/03_model_data.py --viewer --duration 12
+```
+
+从宿主机直接运行无窗口实验：
+
+```bash
+docker run --rm \
+  -v "$PWD":/workspace \
+  ps02_mujoco:3.10.0 \
+  python3 experiments/P0_simulation/03_model_data.py
+```
+
+从宿主机打开 Viewer 时，必须把 `DISPLAY`、X11 套接字和 GPU 渲染参数传进容器。只挂载项目目录并加上 `--viewer` 时，容器内没有 `DISPLAY`，GLFW 会报错，窗口不会出现：
+
+```bash
+xhost +SI:localuser:"$USER"
+
+docker run --rm \
+  --gpus all \
+  -e DISPLAY="$DISPLAY" \
+  -e MUJOCO_GL=glfw \
+  -e NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics,display \
+  -v /tmp/.X11-unix:/tmp/.X11-unix:rw \
+  -v "$PWD":/workspace \
+  ps02_mujoco:3.10.0 \
+  python3 experiments/P0_simulation/03_model_data.py --viewer
+```
 
 ## 8. 模型加载实验的历史测试结果
 
@@ -315,5 +372,54 @@ docker run --rm --network none \
 | Viewer 关闭 | 达到设定时长后窗口自动关闭，进程退出码为 `0` |
 | 运行时长 | 最终 `data.time = 6.000 s`，墙钟耗时 `6.46 s` |
 | X11 日志 | 提示显示 `:0` 缺少 `NV-GLX` 扩展，本次窗口正常打开和关闭 |
+
+## 9. 模型状态读取实验测试结果
+
+无窗口数值实验：
+
+```bash
+docker run --rm \
+  -v "$PWD":/workspace \
+  ps02_mujoco:3.10.0 \
+  python3 experiments/P0_simulation/03_model_data.py
+```
+
+可视化实验：
+
+```bash
+docker run --rm \
+  --gpus all \
+  -e DISPLAY="$DISPLAY" \
+  -e XAUTHORITY=/tmp/ps02.Xauthority \
+  -e MUJOCO_GL=glfw \
+  -e NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics,display \
+  --mount "type=bind,source=$XAUTHORITY,target=/tmp/ps02.Xauthority,readonly" \
+  --mount type=bind,source=/tmp/.X11-unix,target=/tmp/.X11-unix,readonly \
+  -v "$PWD":/workspace \
+  ps02_mujoco:3.10.0 \
+  python3 -u experiments/P0_simulation/03_model_data.py --viewer --duration 13
+```
+
+| 检查项 | 本机实测结果 |
+| --- | --- |
+| 模型规模 | `nq=9`，`nv=9`，`nu=8`，`njnt=9`，`nbody=12`，`ngeom=82`，`nsite=0`，`nsensor=0` |
+| 时间步长 | `0.002 s`，对应 `500 Hz` |
+| home 状态 | `qpos` 与 `ctrl` 进入官方 home 关键帧，`data.time = 0` |
+| hand 位置 | 约 `[0.554499, 0, 0.624502]` m |
+| 关节轴验证 | 六组 `joint1` 角度下，`joint2` 世界轴与 `[-sin(theta1), cos(theta1), 0]` 的最大绝对误差不超过 `3.331e-16` |
+| 静态性 | 实验三和可视化过程中 `data.time` 始终为 `0`，未调用 `mj_step` |
+| Viewer | 窗口 `MuJoCo : panda scene` 打开，默认显示刚体坐标系和关节轴 |
+| 构型切换 | 依次展示 −90°、−45°、0°、30°、45°、90°，随后回到 −90° |
+| 退出码 | `0` |
+
+实验三中 `joint1 = 90°` 时的关键输出如下：
+
+```text
+joint2 局部旋转轴     : [0. 0. 1.]
+joint2 世界旋转轴     : [-1.  0.  0.]
+joint2 理论世界轴     : [-1.  0.  0.]
+最大绝对误差          : 2.220e-16
+当前仿真时间          : 0.000000 s
+```
 
 
