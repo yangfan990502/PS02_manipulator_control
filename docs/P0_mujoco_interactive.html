@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PS02 P0 · MuJoCo 交互图解</title>
+<style>
+:root{color-scheme:light;--bg:#f2f5f6;--paper:#fff;--ink:#183038;--muted:#51666e;--line:#d5e0e3;--teal:#087b75;--blue:#2766a5;--amber:#a66419;--red:#b0443a}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,-apple-system,"Noto Sans CJK SC","Microsoft YaHei",sans-serif}main{max-width:1080px;margin:auto;padding:34px 22px 64px}header{padding:12px 0 22px;border-bottom:1px solid var(--line);margin-bottom:20px}.brand{font-weight:750;letter-spacing:.12em;color:var(--teal);font-size:12px}h1{font-size:clamp(25px,4vw,38px);line-height:1.2;margin:12px 0}h2{font-size:22px;margin:0 0 8px}p{margin:7px 0}nav{display:flex;gap:10px;flex-wrap:wrap;padding-top:14px}a{color:#176c79;text-underline-offset:3px}nav a{border:1px solid var(--line);background:white;border-radius:5px;padding:6px 10px;text-decoration:none;font-size:13px}nav a:hover{border-color:var(--teal)}section{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:22px;margin:18px 0;scroll-margin:16px}.layout{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:center}.stage{border:1px solid var(--line);background:#f8fbfc;border-radius:8px;padding:10px}.stage svg{width:100%;height:auto;display:block}.caption,.small{font-size:13px;color:var(--muted)}.caption{margin-top:8px}.field{margin:16px 0}.field label{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-weight:650}.field output{color:var(--teal);font:600 14px ui-monospace,monospace}input[type=range]{width:100%;accent-color:var(--teal)}select{width:100%;font:inherit;border:1px solid var(--line);border-radius:5px;padding:8px;background:white;color:var(--ink)}.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.stats.three{grid-template-columns:repeat(3,minmax(0,1fr))}.stat{background:#eef5f5;padding:9px 10px;border-radius:6px;min-width:0}.stat span{font-size:12px;color:var(--muted);display:block}.stat strong{display:block;font:650 clamp(12px,1.5vw,17px) ui-monospace,monospace;overflow-wrap:anywhere;margin-top:4px}.callout{border-left:3px solid var(--teal);padding:9px 12px;background:#edf7f6;font-size:14px;margin-top:14px}.legend{display:flex;gap:15px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:7px 0}.legend i{display:inline-block;width:12px;height:3px;vertical-align:middle;margin-right:4px;background:currentColor}.blue{color:var(--blue)}.teal{color:var(--teal)}.amber{color:var(--amber)}code{font-family:ui-monospace,monospace;font-size:.93em}.dim-table{width:100%;border-collapse:collapse;font-size:14px;text-align:left}.dim-table th,.dim-table td{border-bottom:1px solid var(--line);padding:8px}.dim-table tr.selected{background:#eaf6f4;color:#065b56;font-weight:650}.key{font-size:12px;color:var(--muted)}footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:16px}svg text{font-family:system-ui,-apple-system,sans-serif;fill:#36525b;font-size:11px}svg .axis{stroke:#80989d;stroke-width:1.1}svg .grid{stroke:#dbe6e8;stroke-width:1}svg .guide{stroke:#9fb2b8;stroke-dasharray:4 4}button{font:inherit;border:1px solid var(--line);border-radius:5px;background:white;padding:5px 9px;cursor:pointer;color:var(--ink)}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #3ea9a1;outline-offset:2px}.buttons{display:flex;flex-wrap:wrap;gap:6px}.buttons button:hover{background:#eaf6f4}@media(max-width:730px){main{padding:20px 11px 40px}section{padding:16px}.layout{grid-template-columns:1fr;gap:10px}.stats strong{font-size:14px}}@media print{nav,button,input,select{display:none}section{break-inside:avoid;box-shadow:none}}
+</style>
+</head>
+<body><main>
+<header><div class="brand">PS02 / P0</div><h1>MuJoCo 机械臂仿真交互图解</h1><p>这四项实验用于复习坐标变换、执行器、模型维数和多频率控制循环。拖动滑块即可观察变化。所有计算均在本地浏览器运行。</p><nav><a href="#axis">1 关节世界轴</a><a href="#servo">2 状态与控制</a><a href="#dimensions">3 模型维数</a><a href="#zoh">4 零阶保持</a><a href="P0_mujoco_notes.md">Markdown 笔记</a></nav></header>
+<section id="axis">
+<h2>1. 父关节旋转如何改变 Joint2 世界轴</h2>
+<p>俯视 Panda，其他六个臂关节保持 home 状态。Joint2 的局部 Z 轴在世界 XY 平面内旋转。</p>
+<div class="layout"><div>
+<div class="stage"><svg id="axisSvg" role="img" aria-label="Joint2 的世界轴及 hand 位置俯视图" viewBox="0 0 420 330"></svg></div>
+<div class="legend"><span class="teal"><i></i>Joint2 世界轴</span><span class="amber"><i></i>hand 世界原点</span><span class="blue"><i></i>世界坐标轴</span></div>
+<p class="caption">俯视图使用 home 的 hand 距离约 0.554499 m，并省略其固定高度及三维连杆外观；锚点叠在世界 XY 原点。</p>
+</div><div>
+<div class="field"><label for="q1">Joint1 角度 <output id="q1Val"></output></label><input id="q1" type="range" min="-166" max="166" step="1" value="30"><div class="buttons" id="qPresets"><button data-q="-90">−90°</button><button data-q="-45">−45°</button><button data-q="0">0°</button><button data-q="30">30°</button><button data-q="45">45°</button><button data-q="90">90°</button></div></div>
+<div class="stats"><div class="stat"><span>Joint2 局部轴</span><strong>[0, 0, 1]</strong></div><div class="stat"><span>Joint2 世界轴</span><strong id="worldAxis"></strong></div><div class="stat"><span>Joint2 世界锚点 / m</span><strong>[0, 0, 0.333]</strong></div><div class="stat"><span>hand 世界位置 / m</span><strong id="hand"></strong></div></div>
+<div class="callout"><code>a₂ = [−sin(q₁), cos(q₁), 0]</code><p>局部轴保持不变。世界轴方向、hand 的世界坐标随 q₁ 改变，关节锚点仍在旋转轴上。</p></div>
+</div></div></section>
+<section id="servo">
+<h2>2. 直接指定状态与执行器驱动</h2>
+<p>同一个目标角度，比较静态赋值与位置伺服的时间响应。这里用单位惯量的单关节模型模拟 PD 响应：q̈ = ωₙ²(u−q)−2ζωₙq̇，ωₙ=5 rad/s，积分步长 2 ms。它仅用于建立直觉，未使用 Panda 的真实动力学或限幅。</p>
+<div class="layout"><div><div class="stage"><svg id="servoSvg" role="img" aria-label="目标角度与位置伺服响应曲线" viewBox="0 0 480 285"></svg></div><div class="legend"><span class="amber"><i></i>目标角</span><span class="teal"><i></i>简化伺服反馈</span><span class="blue"><i></i>静态指定角</span></div></div>
+<div>
+<div class="field"><label for="target">目标角 <output id="targetVal"></output></label><input id="target" type="range" min="15" max="120" step="5" value="90"></div>
+<div class="field"><label for="damping">阻尼比 ζ <output id="dampingVal"></output></label><input id="damping" type="range" min="0.2" max="1.5" step="0.1" value="0.7"></div>
+<div class="field"><label for="at">观察动态时刻 <output id="atVal"></output></label><input id="at" type="range" min="0" max="3" step="0.02" value="0.6"></div>
+<div class="stats"><div class="stat"><span>A · qpos 直接指定</span><strong id="staticAngle"></strong></div><div class="stat"><span>A · 仿真时间</span><strong>0 s</strong></div><div class="stat"><span>B · 实际角度</span><strong id="actualAngle"></strong></div><div class="stat"><span>B · 跟踪误差（目标−实际）</span><strong id="angleError"></strong></div></div>
+<div class="callout">A 用 mj_forward 检查指定构型。B 需要持续 mj_step 产生运动过程，目标角度并不自动等于实际角度。</div>
+</div></div>
+</section>
+<section id="dimensions">
+<h2>3. nq、nv、nu 各自表示什么</h2>
+<p>Panda 本体和夹爪共有 9 个关节、9 个位置量、9 个速度量和 8 个执行器。在场景中新加一个没有执行器、没有额外约束的关节，查看维数变化。</p>
+<div class="layout"><div><table class="dim-table"><thead><tr><th>附加关节</th><th>Δnq</th><th>Δnv</th><th>Δnu</th></tr></thead><tbody>
+<tr data-type="none"><td>无</td><td>0</td><td>0</td><td>0</td></tr><tr data-type="hinge"><td>hinge</td><td>1</td><td>1</td><td>0</td></tr><tr data-type="slide"><td>slide</td><td>1</td><td>1</td><td>0</td></tr><tr data-type="ball"><td>ball</td><td>4</td><td>3</td><td>0</td></tr><tr data-type="free"><td>free</td><td>7</td><td>6</td><td>0</td></tr>
+</tbody></table><p class="caption">qpos 可以含四元数，因此其存储长度与独立速度维度不同。</p></div>
+<div><div class="field"><label for="jointType">新增关节类型</label><select id="jointType"><option value="none">无</option><option value="hinge">hinge 转动</option><option value="slide">slide 滑动</option><option value="ball">ball 球关节</option><option value="free" selected>free 自由刚体</option></select></div><div class="stats three"><div class="stat"><span>nq</span><strong id="nq"></strong></div><div class="stat"><span>nv</span><strong id="nv"></strong></div><div class="stat"><span>nu</span><strong id="nu"></strong></div></div><div class="callout" id="dimExplain"></div></div></div>
+</section>
+<section id="zoh">
+<h2>4. 控制周期、物理步长与零阶保持</h2>
+<p>每个控制周期产生一次新输入，在两次控制更新之间，物理引擎仍持续推进。示例输入为人为设置的阶梯序列，不代表真实机械臂控制律。</p>
+<div class="layout"><div><div class="stage"><svg id="zohSvg" role="img" aria-label="零阶保持控制输入和物理步进时间轴" viewBox="0 0 480 285"></svg></div><div class="legend"><span class="teal"><i></i>保持的控制输入</span><span class="blue"><i></i>控制更新</span><span>圆点：物理步进</span></div></div>
+<div><div class="field"><label for="dt">物理步长 Δt <output id="dtVal"></output></label><input id="dt" type="range" min="1" max="5" step="1" value="2"></div><div class="field"><label for="ratio">每个控制周期的物理步数 N <output id="ratioVal"></output></label><input id="ratio" type="range" min="1" max="10" step="1" value="5"></div><div class="field"><label for="step">观察某一物理步（执行前） <output id="stepVal"></output></label><input id="step" type="range" min="0" max="19" step="1" value="7"></div><div class="stats"><div class="stat"><span>物理频率</span><strong id="physHz"></strong></div><div class="stat"><span>控制频率</span><strong id="ctrlHz"></strong></div><div class="stat"><span>当前控制周期序号（从 0 起）</span><strong id="cycle"></strong></div><div class="stat"><span>当前保持的 u</span><strong id="currentU"></strong></div></div><div class="callout" id="zohExplain"></div></div></div>
+</section>
+<footer>资料依据：PS02 提交 f2bc750 的 Panda MJCF、P0 三个实验以及课程讨论。全部图形使用几何与数值计算绘制。<a href="https://github.com/yangfan990502/PS02_manipulator_control">查看项目仓库</a></footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const n=(v,d=3)=>Math.abs(v)<0.5*10**(-d)?"0":Number(v.toFixed(d)).toString();
+const vec=(a,d=3)=>"["+a.map(x=>n(x,d)).join(", ")+"]";
+const put=(id,v)=>$(id).textContent=v;
+const NS="http://www.w3.org/2000/svg";
+const svg=(root,tag,attrs={},label)=>{let e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(label!==undefined)e.textContent=label;root.appendChild(e);return e};
+const line=(r,x1,y1,x2,y2,attrs={})=>svg(r,"line",{x1,y1,x2,y2,...attrs});
+const txt=(r,x,y,t,attrs={})=>svg(r,"text",{x,y,...attrs},t);
+const circle=(r,cx,cy,rad,a={})=>svg(r,"circle",{cx,cy,r:rad,...a});
+const drawArrow=(r,x1,y1,x2,y2,c,width=2.5)=>{line(r,x1,y1,x2,y2,{stroke:c,"stroke-width":width,"stroke-linecap":"round"});let a=Math.atan2(y2-y1,x2-x1),l=9;svg(r,"polygon",{points:[ [x2,y2],[x2-l*Math.cos(a-.43),y2-l*Math.sin(a-.43)],[x2-l*Math.cos(a+.43),y2-l*Math.sin(a+.43)] ].map(p=>p.join(",")).join(" "),fill:c})};
+function drawAxis(){
+ const angle=+$("q1").value,t=angle*Math.PI/180,a=[-Math.sin(t),Math.cos(t),0],h=[.554499*Math.cos(t),.554499*Math.sin(t),.624502];
+ put("q1Val",angle+"°");put("worldAxis",vec(a));put("hand",vec(h,6));
+ const r=$("axisSvg");r.replaceChildren();const cx=210,cy=165,k=225;
+ for(let i=-3;i<=3;i++){line(r,cx+i*40,25,cx+i*40,305,{class:"grid"});line(r,40,cy+i*40,380,cy+i*40,{class:"grid"})}
+ circle(r,cx,cy,.554499*k,{fill:"none",class:"guide"});drawArrow(r,cx-160,cy,cx+164,cy,"#2766a5",1.5);drawArrow(r,cx,cy+140,cx,cy-140,"#2766a5",1.5);
+ txt(r,382,cy-8,"X");txt(r,cx+8,21,"Y");
+ const hx=cx+h[0]*k,hy=cy-h[1]*k;line(r,cx,cy,hx,hy,{stroke:"#a66419","stroke-width":2,"stroke-dasharray":"5 4"});circle(r,hx,hy,6,{fill:"#a66419",stroke:"#fff","stroke-width":1.5});txt(r,hx+(hx>cx?-9:9),hy+(hy<cy?18:-11),"hand",{"text-anchor":hx>cx?"end":"start",fill:"#a66419"});
+ const ax=cx+102*a[0],ay=cy-102*a[1];drawArrow(r,cx,cy,ax,ay,"#087b75",3);txt(r,ax+(ax>cx?-7:7),ay+(ay<cy?-8:16),"a₂",{"text-anchor":ax>cx?"end":"start",fill:"#087b75","font-weight":650});circle(r,cx,cy,6,{fill:"#183038",stroke:"#fff","stroke-width":2});
+ txt(r,12,317,"俯视 · Joint1 / Joint2 锚点重合，Z 高度为 0.333 m");
+}
+$("q1").addEventListener("input",drawAxis);
+$("qPresets").addEventListener("click",e=>{let b=e.target.closest("button[data-q]");if(b){$("q1").value=b.dataset.q;drawAxis()}});
+function drawServo(){
+ const target=+$("target").value,z=+$("damping").value,time=+$("at").value,dt=.002;
+ let q=0,v=0,vals=[0];for(let i=0;i<1500;i++){const a=25*(target-q)-10*z*v;v+=a*dt;q+=v*dt;vals.push(q)}
+ const at=vals[Math.round(time/dt)],maxY=Math.max(target*1.15,...vals)*1.06;
+ put("targetVal",target+"°");put("dampingVal",z.toFixed(1));put("atVal",time.toFixed(2)+" s");put("staticAngle",target+"°");put("actualAngle",at.toFixed(2)+"°");put("angleError",(target-at).toFixed(2)+"°");
+ const r=$("servoSvg");r.replaceChildren();const L=49,R=462,T=22,B=242,X=t=>L+t/3*(R-L),Y=q=>B-q/maxY*(B-T);
+ for(let i=0;i<=4;i++){let val=i*maxY/4;line(r,L,Y(val),R,Y(val),{class:"grid"});txt(r,L-8,Y(val)+4,n(val,0)+"°",{"text-anchor":"end"})}
+ for(let i=0;i<=6;i++){let t=i/2;line(r,X(t),T,X(t),B,{class:"grid"});txt(r,X(t),B+17,t.toFixed(1),{"text-anchor":"middle"})}
+ line(r,L,T,L,B,{class:"axis"});line(r,L,B,R,B,{class:"axis"});txt(r,L,13,"关节角");txt(r,R,277,"动态仿真时间 / s",{"text-anchor":"end"});
+ line(r,L,Y(target),R,Y(target),{stroke:"#a66419","stroke-width":2,"stroke-dasharray":"5 4"});circle(r,L,Y(target),5,{fill:"#2766a5"});txt(r,L+9,Y(target)-9,"A：t = 0",{"font-weight":"600"});
+ let d=vals.filter((_,i)=>i%5===0).map((val,i)=>(i===0?"M":"L")+X(i*.01).toFixed(2)+","+Y(val).toFixed(2)).join(" ");svg(r,"path",{d,fill:"none",stroke:"#087b75","stroke-width":2.6,"stroke-linejoin":"round"});line(r,X(time),T,X(time),B,{class:"guide"});circle(r,X(time),Y(at),5,{fill:"#087b75",stroke:"#fff","stroke-width":2});
+}
+["target","damping","at"].forEach(id=>$(id).addEventListener("input",drawServo));
+const dim={none:[0,0,"保持原模型：七个臂关节、两个手指关节、八个执行器。"],hinge:[1,1,"新增一个转动位置量和一个角速度量。未新增执行器。"],slide:[1,1,"新增一个平移位置量和一个线速度量。未新增执行器。"],ball:[4,3,"四元数使用四个位置分量，角速度仅需要三个分量。未新增执行器。"],free:[7,6,"新增三个平移量与四个四元数分量，速度增加三个线速度和三个角速度。无驱动，因此 nu 仍为 8。"]};
+function drawDim(){let type=$("jointType").value,[p,v,desc]=dim[type];put("nq",9+p);put("nv",9+v);put("nu","8");put("dimExplain",desc);document.querySelectorAll("tr[data-type]").forEach(el=>el.classList.toggle("selected",el.dataset.type===type))}
+$("jointType").addEventListener("change",drawDim);
+function drawZoh(){
+ const dt=+$("dt").value,N=+$("ratio").value,K=4*N,u=[.25,.7,.4,.85];$("step").max=K-1;const step=+$("step").value;const cyc=Math.floor(step/N);
+ put("dtVal",dt+" ms");put("ratioVal",N);put("stepVal",step+" · t="+step*dt+" ms");put("physHz",n(1000/dt,1)+" Hz");put("ctrlHz",n(1000/(dt*N),1)+" Hz");put("cycle",cyc);put("currentU",u[cyc].toFixed(2));put("zohExplain","每 "+N+" 个物理步更新一次控制输入。控制周期 "+dt*N+" ms。在第 "+step+" 步执行前，继续使用第 "+cyc+" 个控制周期的输入。");
+ const r=$("zohSvg");r.replaceChildren();const L=48,R=464,T=27,B=220,X=i=>L+i/K*(R-L),Y=v=>B-v*(B-T);
+ for(let j=0;j<=4;j++){line(r,L,Y(j/4),R,Y(j/4),{class:"grid"});txt(r,L-8,Y(j/4)+4,(j/4).toFixed(2),{"text-anchor":"end"})}
+ for(let c=0;c<=4;c++){let x=X(c*N);line(r,x,T,x,B,{stroke:"#2766a5","stroke-dasharray":"4 3","stroke-width":1.2});txt(r,x,B+24,c*N*dt+"",{"text-anchor":"middle"});if(c<4){txt(r,x+6,T-7,"更新 "+c);line(r,x,Y(u[c]),X((c+1)*N),Y(u[c]),{stroke:"#087b75","stroke-width":3});if(c>0)line(r,x,Y(u[c-1]),x,Y(u[c]),{stroke:"#087b75","stroke-width":2});circle(r,x,Y(u[c]),3.5,{fill:"#2766a5"})}}
+ for(let i=0;i<=K;i++)circle(r,X(i),B+7,2.2,{fill:i%N===0?"#2766a5":"#a5b8bd"});
+ line(r,L,T,L,B,{class:"axis"});line(r,L,B,R,B,{class:"axis"});txt(r,L-6,15,"u");txt(r,R,272,"仿真时间 / ms",{"text-anchor":"end"});line(r,X(step),T,X(step),B+7,{stroke:"#a66419","stroke-width":1.7});circle(r,X(step),Y(u[cyc]),5,{fill:"#a66419",stroke:"#fff","stroke-width":1.5});
+}
+["dt","ratio","step"].forEach(id=>$(id).addEventListener("input",drawZoh));
+drawAxis();drawServo();drawDim();drawZoh();
+</script></body></html>

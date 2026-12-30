@@ -4,6 +4,8 @@
 
 当前处于 P0 仿真基础阶段。已有模型加载、关节转动和模型状态读取三个实验。协作前请阅读 [AGENTS.md](AGENTS.md)。
 
+P0 学习记录：[MuJoCo 基础笔记](docs/P0_mujoco_notes.md) · [交互图解 HTML](docs/P0_mujoco_interactive.html)（下载后用浏览器打开，离线可用）。
+
 ## 1. 运行环境
 
 本项目使用 Docker 提供统一的 MuJoCo 运行环境，便于在其他电脑上复现。
