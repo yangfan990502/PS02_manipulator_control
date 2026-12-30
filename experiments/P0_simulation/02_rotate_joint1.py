@@ -46,7 +46,7 @@ def print_joint2_info(model, data, joint2_id, title):
 
 def main():
     args = parse_args()
-    xml_path = Path(__file__).resolve().parent / "models" / "franka_emika_panda" / "scene.xml"
+    xml_path = Path(__file__).resolve().parents[2] / "models" / "franka_emika_panda" / "scene.xml"
     model = mujoco.MjModel.from_xml_path(str(xml_path))
     data = mujoco.MjData(model)
 
@@ -87,7 +87,7 @@ def main():
                 desired_angle = target_angle
 
             # 位置执行器跟踪目标角；不要在开窗前直接把 qpos 写成 90 度
-            data.ctrl[joint1_id] = desired_angle
+            data.actuator("actuator1").ctrl[0] = desired_angle
 
             while data.time < wall_elapsed:
                 mujoco.mj_step(model, data)

@@ -37,7 +37,7 @@ def parse_args():
 
 def model_path():
     """返回本项目中原始 Panda 场景文件路径。"""
-    return Path(__file__).resolve().parent / "models" / "franka_emika_panda" / "scene.xml"
+    return Path(__file__).resolve().parents[2] / "models" / "franka_emika_panda" / "scene.xml"
 
 
 def object_name(model, obj_type, obj_id):

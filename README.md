@@ -2,7 +2,7 @@
 
 本项目用于系统学习七自由度机械臂运动学、动力学、路径规划、轨迹规划及运动控制。统一采用 Franka Panda 七自由度机械臂，仿真环境为 MuJoCo。
 
-当前阶段只完成 P0.1：MuJoCo 基础仿真环境搭建。本阶段不引入 ROS 2、MoveIt 2、Pinocchio，也不编写正逆运动学、轨迹规划或运动控制算法。
+当前处于 P0 仿真基础阶段。已有模型加载和关节转动两个实验。协作前请阅读 [AGENTS.md](AGENTS.md)。
 
 ## 1. 运行环境
 
@@ -25,7 +25,11 @@
 PS02_manipulator_control/
 ├── Dockerfile                       # 其他电脑构建运行环境
 ├── requirements.txt                 # Python 依赖
-├── 01_load_model.py                 # P0.1 最小加载与可视化程序
+├── AGENTS.md                        # 项目结构、命名与协作规则
+├── experiments/
+│   └── P0_simulation/
+│       ├── 01_load_model.py         # 基础加载与 Viewer
+│       └── 02_rotate_joint1.py      # 位置伺服演示与 joint2 轴观察
 ├── README.md
 └── models/
     ├── SOURCE.txt                   # 模型来源与提交号
@@ -63,7 +67,7 @@ Panda 模型来自 Google DeepMind 官方 MuJoCo Menagerie 仓库：
 - `actuator4` 的控制范围同样不包含 `0`
 - 若直接从该默认状态步进，关节会被限位和重力拉动，启动时出现明显运动
 
-原始 XML 保持不变。`01_load_model.py` 会先打印并检查默认状态，再调用模型自带的 `home` 关键帧：
+原始 XML 保持不变。`experiments/P0_simulation/01_load_model.py` 会先打印并检查默认状态，再调用模型自带的 `home` 关键帧：
 
 ```text
 qpos = [0, 0, 0, -1.57079, 0, 1.57079, -0.7853, 0.04, 0.04]
@@ -177,10 +181,14 @@ docker run --rm -it \
 
 ## 7. 运行仿真程序
 
+两个入口均从容器内的项目根目录运行。挂载宿主机仓库时可复用原镜像。若使用镜像内置代码，迁移后需要重新构建镜像。
+
+### 7.1 加载模型
+
 进入容器后执行：
 
 ```bash
-python3 01_load_model.py
+python3 experiments/P0_simulation/01_load_model.py
 ```
 
 程序会：
@@ -195,13 +203,13 @@ python3 01_load_model.py
 关闭可视化窗口后程序结束。若只想运行固定时长，例如 5 秒：
 
 ```bash
-python3 01_load_model.py --duration 5
+python3 experiments/P0_simulation/01_load_model.py --duration 5
 ```
 
 也可以不进入交互式 shell，直接从宿主机启动并运行：
 
 ```bash
-cd /home/robot/Documents/study/PS02_manipulator_control
+# 在仓库根目录执行
 
 docker run --rm \
   --gpus all \
@@ -211,7 +219,7 @@ docker run --rm \
   -v /tmp/.X11-unix:/tmp/.X11-unix:rw \
   -v "$PWD":/workspace \
   ps02_mujoco:3.10.0 \
-  python3 01_load_model.py
+  python3 experiments/P0_simulation/01_load_model.py
 ```
 
 如果不挂载项目目录，也可以直接运行镜像内已复制的代码：
@@ -224,10 +232,22 @@ docker run --rm \
   -e NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics,display \
   -v /tmp/.X11-unix:/tmp/.X11-unix:rw \
   ps02_mujoco:3.10.0 \
-  python3 01_load_model.py
+  python3 experiments/P0_simulation/01_load_model.py
 ```
 
-## 8. 本阶段测试结果
+### 7.2 观察 joint1 转动时 joint2 的世界轴
+
+在同一图形环境中执行以下命令。
+
+```bash
+python3 experiments/P0_simulation/02_rotate_joint1.py --duration 6
+```
+
+脚本以 home 启动，约 1 秒后用 3 秒将 actuator1 的目标从 0° 线性增加到 90°。观察实际关节角与目标的差异。进入 ±0.5° 范围后，程序打印 joint2 的局部轴、世界轴与锚点。世界轴应从约 (0, 1, 0) 转向 (−1, 0, 0)。这里通过 `mj_step` 推进动力学，不能用静态几何计算的精度要求跟踪误差。
+
+## 8. 模型加载实验的历史测试结果
+
+下列记录来自目录迁移前的本机测试，复现命令已更新到新路径。
 
 在宿主机项目目录执行：
 
@@ -240,7 +260,7 @@ docker run --rm \
   -v /tmp/.X11-unix:/tmp/.X11-unix:rw \
   -v "$PWD":/workspace \
   ob_mujoco:3.10.0 \
-  python3 01_load_model.py --duration 6
+  python3 experiments/P0_simulation/01_load_model.py --duration 6
 ```
 
 实测结果：
@@ -286,7 +306,7 @@ docker run --rm --network none \
   --mount type=bind,source=/tmp/.X11-unix,target=/tmp/.X11-unix,readonly \
   --mount "type=bind,source=$PWD,target=/workspace,readonly" \
   ob_mujoco:3.10.0 \
-  python3 -u 01_load_model.py --duration 6
+  python3 -u experiments/P0_simulation/01_load_model.py --duration 6
 ```
 
 | 检查项 | 本机实测结果 |
@@ -296,4 +316,4 @@ docker run --rm --network none \
 | 运行时长 | 最终 `data.time = 6.000 s`，墙钟耗时 `6.46 s` |
 | X11 日志 | 提示显示 `:0` 缺少 `NV-GLX` 扩展，本次窗口正常打开和关闭 |
 
-本阶段到此结束，后续再进行运动学、轨迹规划或运动控制。
+
